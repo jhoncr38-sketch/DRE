@@ -1,0 +1,13 @@
+-- ---------------------------------------------------------------------------
+-- Revenda de veículos usados por empresa
+--   Marca, no cadastro da empresa, quem compra e revende veículos usados. Só
+--   essas empresas veem, na simulação do Lucro Presumido, as atividades de
+--   veículos usados: IRPJ e CSLL sobre a diferença entre venda e compra
+--   (Lei 9.716/1998, art. 5º) e o crédito presumido da CBS na compra de pessoa
+--   física ou MEI (LC 214/2025, art. 171).
+--   A marca fica na empresa, não na competência: é o ramo do cliente, não muda
+--   de mês para mês.
+--   O painel funciona sem esta coluna: sem ela, a marca vale só no navegador
+--   de quem marcou. Rodar esta migração é o que faz a marca valer para a equipe.
+-- ---------------------------------------------------------------------------
+alter table public.empresas add column if not exists revenda_usados boolean not null default false;

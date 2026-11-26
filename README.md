@@ -1159,8 +1159,9 @@ protege os dados é o **RLS** do banco: a chave pública sozinha não lê nada.
    inteiro → Run; depois o mesmo com `20260912120000_resumo_e_heranca.sql` (resumo do mês,
    herança e a função `resumos`) e `20260912130000_produtos_por_empresa.sql` (catálogo por empresa,
    com backfill do que já estava salvo), e por último `20260916130000_protecao_dos_dados.sql`
-   (lixeira, versões e trava — ver "Proteção dos dados" abaixo) e `20260923120000_fator_r_por_empresa.sql`
-   (a coluna que liga o Fator R por empresa). Para conferir, rode
+   (lixeira, versões e trava — ver "Proteção dos dados" abaixo), `20260923120000_fator_r_por_empresa.sql`
+   (a coluna que liga o Fator R por empresa), `20260927120000_cnpj_repetido.sql` e
+   `20261126120000_revenda_usados.sql` (a marca de revenda de veículos usados). Para conferir, rode
    `supabase/scripts/conferir_instalacao.sql`.
    Enquanto a segunda migração não for aplicada o painel continua funcionando — só não herda
    nada no mês novo e a aba Anual não soma os meses.
@@ -1186,7 +1187,7 @@ Com a CLI, os passos 2 e 3 viram: `npx supabase init`, `npx supabase link --proj
 | Tabela | Conteúdo |
 |---|---|
 | `membros` | quem da equipe acessa (`user_id` do Supabase Auth, nome, papel) |
-| `empresas` | clientes do escritório (nome, CNPJ único, ramo, `fator_r`: acompanha o Fator R) |
+| `empresas` | clientes do escritório (nome, CNPJ único, ramo, `fator_r`: acompanha o Fator R, `revenda_usados`: revenda de veículos usados) |
 | `competencias` | um painel por empresa e mês: `periodo` (dia 1), `dados` (jsonb com o estado inteiro, sem a cadeia), `resumo` (números já calculados do mês), `atualizado_em/por` |
 | `parceiros` | cadeia de crédito da empresa: tipo, CNPJ, nome, regime, gera crédito, ordem |
 | `produtos` | catálogo da empresa: nome, tipo da alíquota, produto/serviço, NCM, NBS, cClassTrib, ordem |
@@ -1306,6 +1307,32 @@ Funções chamadas pelo painel (`/rest/v1/rpc/...`), com RLS valendo dentro dela
     há excedente (`lp.temExcedente`). A nota embaixo diz a regra e fecha a conta do ano (base × 15% ou × 9%).
     De passagem: as pontas presas da tabela (rótulo e Ano) ficavam brancas nas linhas abertas, que são cinza —
     agora seguem o cinza da linha (vale também para CBS, ICMS e INSS).
+  - **Só para quem é revenda de usados no cadastro** (26/11/2026, a pedido): Nova empresa e Editar empresa ganharam
+    a caixa "Revenda de veículos usados" (coluna `empresas.revenda_usados`, migração `20261126120000`; sem a
+    migração a marca vale só no navegador de quem marcou, como o Fator R, com aviso no toast). As duas atividades
+    de usados — e com elas o custo do veículo, a diferença e o crédito presumido da CBS — só entram no seletor da
+    empresa marcada (`atividadesDaEmpresa`); para ela, sem escolha feita, a simulação já começa em "32% (Receita
+    Federal)". Empresa sem a marca que tenha "usados" salvo volta para a atividade do anexo.
+  - **Revenda de veículos usados** (26/11/2026): duas atividades novas, "Veículos usados — 32% sobre a
+    diferença (Receita Federal)" e "— 8% e 12% sobre a diferença (tese judicial)". Pela Lei 9.716/1998, art. 5º
+    (venda equiparada à consignação), a receita bruta do IRPJ e da CSLL é a diferença entre a venda e o custo de
+    aquisição: o painel usa a receita menos os **Custos da DRE** de cada mês (`resumo.custos`), mês com custo
+    maior que a venda conta zero (`recLP`, sétima coluna de `ATIVIDADES` = margem). A Receita cobra 32% sobre a
+    diferença; STJ e TRFs aceitam 8% e 12% (a revenda continua sendo comércio), só com decisão judicial — por isso
+    as duas opções, para comparar. O limite de R$ 5 mi da LC 224/239 também conta pela diferença. ICMS, CBS, a
+    carga tributária e o Simples (Anexo I, venda inteira) continuam sobre a receita. Na memória de cálculo
+    entram "Custo dos veículos vendidos" e "Diferença: venda − custo"; a nota embaixo da tabela explica a regra e
+    avisa que reforma, documentação e preparação não são custo de aquisição.
+  - **CBS da revenda de usados** (26/11/2026, a pedido: "a CBS continua sendo sobre a diferença"): pela LC
+    214/2025, art. 171, a compra de veículo usado de pessoa física ou MEI dá crédito presumido da CBS sobre o valor
+    de compra, usado na revenda do próprio veículo. O débito continua sobre a venda inteira; débito menos esse
+    crédito = CBS sobre a diferença. No painel (`credPresumidoUsados`): alíquota do débito do mês × Custos do mês,
+    até o débito do mês (carro vendido com prejuízo zera, não gera crédito para outro mês), só nas duas atividades
+    de usados. Entra em `t.cbs`, que o Presumido e o **Simples híbrido** usam — os dois apuram a CBS por fora; o
+    tradicional paga a CBS dentro do DAS, sobre a venda inteira. "▸ CBS por fora" ganha a linha "Crédito presumido
+    dos veículos". Cuidado avisado na nota: crédito de CBS lançado na compra dos carros contaria duas vezes. Fica
+    de fora: a aba Resultado (cartões Tradicional × Híbrido do mês), que ainda usa o débito e crédito lançados; e a
+    diferença de alíquota entre compra e revenda que o art. 171 admite para compras de 2027 em diante.
   - **Presunção por atividade** (`ATIVIDADES`, Lei 9.249/1995 arts. 15 e 20), IRPJ e CSLL separados: serviços
     32/32, hospitalares 8/12, construção com material 8/12, só mão de obra 32/32, transporte de cargas 8/12,
     passageiros 16/12, comércio e indústria 8/12, combustíveis 1,6/12 e "outra" (digita os dois). Sem escolha,

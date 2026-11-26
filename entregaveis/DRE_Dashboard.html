@@ -2529,8 +2529,9 @@ function saidas(){
       O['lp.ganhoSN'] = `${brl(Math.abs(dif))} a menos que o Presumido`;
       V['lp.semIcms'] = at.icms && !(prem.icms > 0);
       // os dois cartões: imposto do ano e carga tributária sobre a receita somada dos meses salvos
-      O['lp.presuncao'] = `Presunção de ${FMT.pct0(at.irpj)} da receita no IRPJ e ${FMT.pct0(at.csll)} na CSLL` +
-        (at.escolhida ? '.' : ` — atividade pelo anexo ${anexo || 'do Simples'}; troque se não for esta.`);
+      O['lp.presuncao'] = `Presunção de ${FMT.pct0(at.irpj)} ${at.margem ? 'sobre a diferença entre venda e custo' : 'da receita'} no IRPJ e ${FMT.pct0(at.csll)} na CSLL` +
+        (at.escolhida ? '.' : at.margem ? ' — pela marca de revenda de veículos usados no cadastro; troque se não for esta.'
+          : ` — atividade pelo anexo ${anexo || 'do Simples'}; troque se não for esta.`);
       O['lp.notaLP'] = `${at.nome} · ${t.n} ${t.n === 1 ? 'mês salvo' : 'meses salvos'}`;
       O['lp.cargaLPInfo'] = `sobre a receita de ${brl(t.rec)}`;
       O['lp.irpjTot'] = brl(t.irpj + t.adicional);
@@ -2540,21 +2541,31 @@ function saidas(){
       O['lp.cargaConv'] = `carga de ${P2(t.conv, t.rec)}`;
       O['lp.cargaHibr'] = `carga de ${P2(t.hibr, t.rec)}`;
       // CBS: débito menos crédito do ano no cartão; aberta na tabela, débito e crédito de cada trimestre
-      O['lp.cbsInfo'] = `débito de ${brl(t.debCbs)} − crédito de ${brl(t.credCbs)}` + (t.credorCbs > 0.004 ? ` · sobra crédito de ${brl(t.credorCbs)}` : '');
-      O['lp.cbsNota'] = 'Débito menos crédito de cada mês, sem o crédito transportado: transportar ou não muda só o mês em que se paga. ' +
+      // revenda de usados: o crédito presumido dos veículos entra como terceira parcela, ao lado do crédito lançado
+      const comPres = at.margem;
+      O['lp.cbsInfo'] = `débito de ${brl(t.debCbs)} − crédito de ${brl(t.credCbs)}` +
+        (comPres ? ` − crédito presumido dos veículos de ${brl(t.credPres)}` : '') + (t.credorCbs > 0.004 ? ` · sobra crédito de ${brl(t.credorCbs)}` : '');
+      O['lp.cbsNota'] = (comPres ? 'Revenda de usados (LC 214/2025, art. 171): na compra de pessoa física ou MEI a revenda ganha crédito presumido ' +
+          'da CBS sobre o valor de compra, usado na venda do próprio veículo — aqui, a alíquota do débito do mês × os Custos do mês (o custo dos ' +
+          'vendidos), até o débito do mês. Na prática a CBS fica sobre a diferença entre venda e compra, no Presumido e no Simples híbrido. ' +
+          'Não lance crédito de CBS na compra dos carros: contaria duas vezes. ' : '') +
+        'Débito menos crédito de cada mês, sem o crédito transportado: transportar ou não muda só o mês em que se paga. ' +
         (t.credorCbs > 0.004 ? `No ano sobra crédito de ${brl(t.credorCbs)}: a CBS do ano fica zerada e o saldo vai para o ano seguinte.`
-                             : `No ano: ${brl(t.debCbs)} − ${brl(t.credCbs)} = ${brl(t.cbs)}.`);
+          : `No ano: ${brl(t.debCbs)} − ${brl(t.credCbs)}${comPres ? ` − ${brl(t.credPres)}` : ''} = ${brl(t.cbs)}.`);
       // IRPJ e CSLL abertos na tabela: a regra de cada etapa e a conta do ano, com os números da coluna Ano
       const pctB = v => dec(v * 100, 0, 2) + '%';
+      const sobre = at.margem ? 'diferença (venda − custo)' : 'receita';
+      V['lp.margem'] = at.margem;
+      V['lp.usadosJud'] = at.id === 'usadosJud'; V['lp.usadosRF'] = at.id === 'usados';
       const acrNota = pres => !V['lp.temExcedente']
-        ? ' A receita não passou de R$ 1,25 milhão em nenhum trimestre (R$ 5 milhões no ano): não há acréscimo da LC 239.'
-        : ` Na receita que passa de R$ 1,25 milhão no trimestre (R$ 5 milhões no ano), a presunção sobe 20%, de ${pctB(pres)}` +
+        ? ` A ${at.margem ? 'diferença' : 'receita'} não passou de R$ 1,25 milhão em nenhum trimestre (R$ 5 milhões no ano): não há acréscimo da LC 239.`
+        : ` Na ${at.margem ? 'diferença' : 'receita'} que passa de R$ 1,25 milhão no trimestre (R$ 5 milhões no ano), a presunção sobe 20%, de ${pctB(pres)}` +
           ` para ${pctB(pres * (1 + LP.acrescimo))} (LC 239/2026): o acréscimo é a receita acima do limite × ${pctB(pres * LP.acrescimo)}.` +
           (cols.some(x => x.n && x.excedente < -0.004) ? ' Valor negativo devolve o acréscimo de trimestre anterior, porque o limite é acumulado no ano.' : '');
-      O['lp.irpjNota'] = `Base do IRPJ = receita × ${pctB(prem.irpj)}.` + acrNota(prem.irpj) +
+      O['lp.irpjNota'] = `Base do IRPJ = ${sobre} × ${pctB(prem.irpj)}.` + acrNota(prem.irpj) +
         ' IRPJ = base × 15%. O adicional é 10% da base que passa de R$ 20 mil por mês do trimestre (R$ 60 mil no trimestre cheio).' +
         ` No ano: ${brl(t.baseIrpj)} × 15% = ${brl(t.irpj)}; adicional: ${brl(t.acimaAdic)} × 10% = ${brl(t.adicional)}.`;
-      O['lp.csllNota'] = `Base da CSLL = receita × ${pctB(prem.csll)}.` + acrNota(prem.csll) +
+      O['lp.csllNota'] = `Base da CSLL = ${sobre} × ${pctB(prem.csll)}.` + acrNota(prem.csll) +
         (V['lp.temExcedente'] ? ' Na CSLL os 20% valem a partir de março de 2027 (janeiro e fevereiro ainda com 10%); a simulação usa 20% o ano todo.' : '') +
         ` CSLL = base × 9%. No ano: ${brl(t.baseCsll)} × 9% = ${brl(t.csll)}.`;
       // ICMS: no cartão, o líquido do ano com a conta ao lado; aberto na tabela, débito e crédito de cada período
@@ -4109,7 +4120,7 @@ function rPresumido(){
   if(!p || p.carregando) return cartao(`<p class="sub">Somando a folha dos meses salvos…</p>`);
   if(p.erro) return cartao(`<div class="flag">Não foi possível buscar a folha dos meses salvos.</div><div class="ano-acoes"><button class="lk" type="button" data-act="ano-atualizar">tentar de novo</button></div>`);
   const at = atividadeLP();
-  const opcoes = ATIVIDADES.map(([id, nome]) => `<option value="${id}"${id === at.id ? ' selected' : ''}>${esc(nome)}</option>`).join('');
+  const opcoes = atividadesDaEmpresa().map(([id, nome]) => `<option value="${id}"${id === at.id ? ' selected' : ''}>${esc(nome)}</option>`).join('');
   const campo = (path, rot) => `<label><span>${rot}</span>${inp(path, 'pct', rot, 'main')}</label>`;
   const premissas = `<div class="prem lp-prem">
       <div class="lp-ativ">
@@ -4173,7 +4184,9 @@ function rPresumido(){
   // a pagar numa linha; crédito que sobra (trimestre ou ano) em outra, que só aparece quando existe
   const linhaCbs = linhaAbre('lp-cbs', ui.cbsLP, 'CBS por fora', 'cbs') +
     linhaT('Crédito de CBS', 'credCbsSobra', 'sub', ' data-v="lp.temCredCbs"') + (!ui.cbsLP ? ''
-    : linhaT('Débito', 'debCbs', 'base') + linhaT('Crédito do período', 'credCbs', 'base') + `<p class="gpres-nota" data-o="lp.cbsNota"></p>`);
+    : linhaT('Débito', 'debCbs', 'base') + linhaT('Crédito do período', 'credCbs', 'base')
+      + (at.margem ? linhaT('Crédito presumido dos veículos <small>LC 214, art. 171: alíquota × custo dos vendidos</small>', 'credPres', 'base') : '')
+      + `<p class="gpres-nota" data-o="lp.cbsNota"></p>`);
   // ICMS: mesma leitura da CBS — a pagar numa linha, crédito que sobra em outra e, aberta, débito e crédito do período
   const linhaIcms = linhaAbre('lp-icms', ui.icmsLP, 'ICMS', 'icms') +
     linhaT('Crédito de ICMS', 'credIcmsSobra', 'sub', ' data-v="lp.temCredIcms"') + (!ui.icmsLP ? ''
@@ -4182,10 +4195,14 @@ function rPresumido(){
   // IRPJ e CSLL: clicar na linha abre a memória de cálculo — receita × presunção, o acréscimo da LC 239 (só quando
   // a receita passa do limite) e a base; a nota embaixo fecha a conta do ano
   const pctB = v => dec(v * 100, 0, 2) + '%';
+  // na revenda de usados a conta começa pela diferença: venda (a Receita da tabela) menos o custo dos veículos vendidos
+  const rotRec = at.margem ? 'Diferença' : 'Receita', minRec = rotRec.toLowerCase();
   const memoriaLP = (pres, kPres, kAcr, kBase, nomeBase) =>
-    linhaT(`Receita × ${pctB(pres)}`, kPres, 'base') +
-    linhaT('Receita acima do limite <small>R$ 1,25 milhão por trimestre, acumulado no ano</small>', 'excedente', 'base', ' data-v="lp.temExcedente"') +
-    linhaT(`Acréscimo da LC 239 <small>receita acima do limite × ${pctB(pres * LP.acrescimo)} (20% de ${pctB(pres)})</small>`, kAcr, 'base', ' data-v="lp.temExcedente"') +
+    (!at.margem ? '' : linhaT('Custo dos veículos vendidos <small>Custos lançados na DRE de cada mês</small>', 'custos', 'base') +
+      linhaT('Diferença: venda − custo <small>receita bruta do Presumido (Lei 9.716/1998, art. 5º)</small>', 'recLP', 'base')) +
+    linhaT(`${rotRec} × ${pctB(pres)}`, kPres, 'base') +
+    linhaT(`${rotRec} acima do limite <small>R$ 1,25 milhão por trimestre, acumulado no ano</small>`, 'excedente', 'base', ' data-v="lp.temExcedente"') +
+    linhaT(`Acréscimo da LC 239 <small>${minRec} acima do limite × ${pctB(pres * LP.acrescimo)} (20% de ${pctB(pres)})</small>`, kAcr, 'base', ' data-v="lp.temExcedente"') +
     linhaT(nomeBase, kBase, 'base');
   const linhaIrpj = linhaAbre('lp-irpj', ui.irpjLP, 'IRPJ — 15% da base', 'irpj') + (!ui.irpjLP ? ''
     : memoriaLP(at.irpj, 'presIrpj', 'acrescimo', 'baseIrpj', 'Base do IRPJ')
@@ -4215,6 +4232,7 @@ function rPresumido(){
     </div>
     ${porMes ? `<p class="cmp-eq nota">IRPJ, adicional, CSLL e as bases são apurados por trimestre: nas colunas de mês eles aparecem rateados pela receita de cada mês. Receita, CBS, ISS, ICMS, INSS e o Simples são do próprio mês.</p>` : ''}`;
   return cartao(premissas + cartoes + trimestres + `
+    <p class="cmp-eq nota" data-v="lp.margem">Revenda de veículos usados (Lei 9.716/1998, art. 5º, venda equiparada à consignação): no IRPJ e na CSLL a receita bruta é a diferença entre a venda e o custo de aquisição dos veículos vendidos — aqui, a receita menos os Custos lançados na DRE de cada mês; mês com custo maior que a venda conta zero. A diferença é entre a nota de venda e a nota de entrada do veículo: reforma, documentação e preparação não entram, e se estiverem nos Custos a base sai menor do que é. <span data-v="lp.usadosJud">8% e 12% é a tese aceita pelo STJ e pelos TRFs (a revenda continua sendo comércio); a Receita cobra 32%, e só a decisão judicial permite pagar pelos 8% e 12%.</span><span data-v="lp.usadosRF">A Receita cobra 32% sobre a diferença; STJ e TRFs aceitam 8% e 12% em ação judicial — compare escolhendo a outra opção em Atividade.</span> A CBS também fica, na prática, sobre a diferença: débito na venda menos o crédito presumido da compra de pessoa física ou MEI (LC 214/2025, art. 171), no Presumido e no Simples híbrido. O Simples tradicional e o ICMS continuam sobre a venda inteira.</p>
     <p class="cmp-eq nota" data-v="lp.temLc224">LC 239/2026: em 2027 a presunção sobe 20% (em 2026 eram 10%, pela LC 224) sobre a receita acima de R$ 5 milhões no ano — R$ 1,25 milhão por trimestre, com ajuste nos seguintes. Na CSLL os 20% começam em março de 2027 (janeiro e fevereiro ainda com 10%); a simulação usa 20% o ano todo. A regra está em disputa no STF (ADIs 7936, 7944 e 7982).</p>
     <p class="cmp-eq nota">Fica de fora: IBS (quase zero até 2028, cresce de 2029 a 2033), retenções, ISS fixo de sociedade de profissionais e distribuição de lucros. A troca vale para o ano inteiro: a saída do Simples por opção é comunicada até o fim de janeiro.</p>`, true);
 }
@@ -4693,15 +4711,43 @@ async function aposEntrar(){
 }
 // A coluna fator_r veio depois (migração 20260923). Sem ela o painel não quebra: a marca passa a valer só
 // no navegador de quem ligou, e o aviso aparece na hora de ligar.
+// A coluna revenda_usados veio depois ainda (migração 20261126), com o mesmo cuidado: sem ela, a marca vale só no
+// navegador. A busca tenta da mais completa para a mais simples.
 async function listarEmpresas(){
-  try{
-    return await sb('empresas?select=id,nome,cnpj,fator_r&order=nome.asc');
-  }catch(e){
-    if(e.status !== 400 && e.status !== 404) throw e;
-    banco.semColunaFatorR = true;
-    return await sb('empresas?select=id,nome,cnpj&order=nome.asc');
+  const tentar = async (cols, semFatorR, semUsados) => {
+    const lista = await sb(`empresas?select=${cols}&order=nome.asc`);
+    banco.semColunaFatorR = semFatorR; banco.semColunaUsados = semUsados;
+    return lista;
+  };
+  const formas = [['id,nome,cnpj,fator_r,revenda_usados', false, false], ['id,nome,cnpj,fator_r', false, true], ['id,nome,cnpj', true, true]];
+  for(let i = 0; ; i++){
+    try{ return await tentar(...formas[i]); }
+    catch(e){ if((e.status !== 400 && e.status !== 404) || i === formas.length - 1) throw e; }
   }
 }
+// marca de revenda de veículos usados: no banco quando a coluna existe; senão, no navegador. Só quem tem a marca vê
+// as atividades de veículos usados na simulação do Presumido (ATIVIDADES com margem)
+const CHAVE_USADOS = 'dre.revendaUsados';
+function revendaUsados(id){
+  const emp = (banco.empresas || []).find(e => e.id === (id || banco.empresaId));
+  if(!emp) return false;
+  if(!banco.semColunaUsados) return !!emp.revenda_usados;
+  return !!(guarda.ler(CHAVE_USADOS) || {})[emp.id];
+}
+// grava a marca: no banco (PATCH) ou, sem a coluna, no navegador — e diz qual dos dois aconteceu
+async function gravarRevendaUsados(emp, ligar){
+  if(banco.semColunaUsados){
+    const marcas = guarda.ler(CHAVE_USADOS) || {};
+    marcas[emp.id] = ligar; guarda.gravar(CHAVE_USADOS, marcas);
+    return 'navegador';
+  }
+  await sb(`empresas?id=eq.${emp.id}`, {metodo: 'PATCH', corpo: {revenda_usados: ligar}});
+  emp.revenda_usados = ligar;
+  return 'banco';
+}
+const CAIXA_USADOS = marcado => ['usados', 'Revenda de veículos usados', marcado,
+  'Libera na simulação do Lucro Presumido o IRPJ e a CSLL sobre a diferença entre venda e compra (Lei 9.716/1998) e o crédito presumido da CBS (LC 214/2025, art. 171).'];
+const AVISO_USADOS_NAVEGADOR = 'a marca de revenda de usados vale só neste navegador — rode a migração 20261126 para valer para a equipe';
 // marca do Fator R: no banco quando a coluna existe; senão, no navegador
 const CHAVE_FATOR_R = 'dre.fatorR';
 function fatorRLigado(id){
@@ -4949,7 +4995,13 @@ function calcFatorR(){
 // 7944 e 7982). Regras de 2027: PIS/Cofins viram a CBS por fora — débito menos crédito, a mesma do híbrido.
 // IBS quase zero até 2028: fica de fora.
 const LP = {irpj: .15, adicional: .10, limiteMes: 20000, csll: .09, limiteTri: 1250000, acrescimo: .20};
-// presunção por atividade (Lei 9.249/1995, arts. 15 e 20): [id, nome, IRPJ, CSLL, ISS?, ICMS?]
+// presunção por atividade (Lei 9.249/1995, arts. 15 e 20): [id, nome, IRPJ, CSLL, ISS?, ICMS?, margem?]
+// margem = revenda de veículos usados (Lei 9.716/1998, art. 5º, equiparada à consignação): a receita bruta do IRPJ e
+// da CSLL é a diferença entre a venda e o custo de aquisição — aqui, a receita menos os Custos da DRE de cada mês,
+// mês com custo maior que a venda conta zero. A Receita cobra 32% sobre a diferença;
+// STJ e TRFs aceitam 8% e 12% (a revenda continua sendo comércio) — só com decisão judicial, daí as duas opções.
+// A CBS ganha o crédito presumido da LC 214, art. 171 (ver credPresumidoUsados); ICMS e o Simples tradicional
+// continuam sobre a venda inteira.
 const ATIVIDADES = [
   ['servicos', 'Serviços em geral (consultoria, profissões, administração, locação)', .32, .32, true, false],
   ['hospitalar', 'Serviços hospitalares e de auxílio diagnóstico', .08, .12, true, false],
@@ -4959,28 +5011,35 @@ const ATIVIDADES = [
   ['passageiros', 'Transporte de passageiros', .16, .12, true, true],
   ['comercio', 'Comércio e indústria', .08, .12, false, true],
   ['combustivel', 'Revenda de combustíveis', .016, .12, false, true],
+  ['usados', 'Veículos usados — 32% sobre a diferença (Receita Federal)', .32, .32, false, true, true],
+  ['usadosJud', 'Veículos usados — 8% e 12% sobre a diferença (tese judicial)', .08, .12, false, true, true],
   ['outra', 'Outra atividade — informar os percentuais', null, null, true, true],
 ];
 // presIrpj/presCsll (receita × presunção), excedente (receita acima do limite no período), acrescimoCsll e
 // acimaAdic (base do IRPJ acima de R$ 20 mil por mês) são as etapas da memória de cálculo do IRPJ e da CSLL
+// recLP = receita bruta do IRPJ e da CSLL: a receita ou, na revenda de usados, a receita menos os custos
 const LP_CAMPOS = ['n', 'rec', 'compras', 'cbs', 'debCbs', 'credCbs', 'semCbs', 'folha', 'prolabore', 'baseInss', 'das', 'hib', 'acrescimo',
-  'presIrpj', 'presCsll', 'excedente', 'acrescimoCsll', 'acimaAdic',
+  'custos', 'recLP', 'credPres', 'presIrpj', 'presCsll', 'excedente', 'acrescimoCsll', 'acimaAdic',
   'baseIrpj', 'baseCsll', 'irpj', 'adicional', 'csll', 'iss', 'icms', 'icmsDeb', 'icmsCred', 'inss', 'total', 'conv', 'hibr'];
 const RE_FOLHA = /folha|sal[aá]rio|funcion[aá]rio|ordenado|pr[oó][\s-]*labore/i;
 const RE_PROLABORE = /pr[oó][\s-]*labore/i;
 // pró-labore paga 20% patronal, sem RAT nem terceiros; linha que mistura ("Folha e pró-labore") fica com a alíquota da folha
 const categoriaFolha = nome => !RE_FOLHA.test(nome) ? '' : RE_PROLABORE.test(nome) && !/folha|sal[aá]rio|funcion[aá]rio|ordenado/i.test(nome) ? 'prolabore' : 'folha';
 // atividade da empresa: a escolhida ou, sem escolha, a do anexo do Simples (I e II vendem mercadoria; III a V, serviço)
+// as atividades de veículos usados (margem) só existem para a empresa marcada como revenda de usados no cadastro;
+// para ela, sem escolha feita, a simulação já começa na de usados (32%, a posição da Receita)
+const atividadesDaEmpresa = () => { const usados = revendaUsados(); return ATIVIDADES.filter(x => !x[6] || usados); };
 function atividadeLP(){
-  const pr = S.presumido || {}, id = ATIVIDADES.some(x => x[0] === pr.atividade) ? pr.atividade
+  const pr = S.presumido || {}, id = atividadesDaEmpresa().some(x => x[0] === pr.atividade) ? pr.atividade
+    : revendaUsados() ? 'usados'
     : ['I', 'II'].includes(anexoEmpresa()) ? 'comercio' : 'servicos';
-  const [, nome, irpj, csll, iss, icms] = ATIVIDADES.find(x => x[0] === id);
-  return {id, nome, escolhida: id === pr.atividade, iss, icms,
+  const [, nome, irpj, csll, iss, icms, margem] = ATIVIDADES.find(x => x[0] === id);
+  return {id, nome, escolhida: id === pr.atividade, iss, icms, margem: !!margem,
     irpj: irpj === null ? +pr.irpjOutra || 0 : irpj, csll: csll === null ? +pr.csllOutra || 0 : csll};
 }
 function premissasLP(){
   const pr = S.presumido || {}, at = atividadeLP();
-  return {irpj: at.irpj, csll: at.csll, iss: at.iss ? +pr.iss || 0 : 0, icms: at.icms ? +pr.icms || 0 : 0,
+  return {irpj: at.irpj, csll: at.csll, margem: at.margem, iss: at.iss ? +pr.iss || 0 : 0, icms: at.icms ? +pr.icms || 0 : 0,
     icmsCompras: at.icms ? +pr.icmsCompras || 0 : 0, encargos: +pr.encargos || 0,
     encargosPro: pr.encargosProlabore == null ? 0.20 : +pr.encargosProlabore || 0};
 }
@@ -5001,29 +5060,38 @@ const escondidasLP = linhas => {
 };
 const simplesDe = t => ui.lpCenario === 'conv' ? t.conv : ui.lpCenario === 'hibr' ? t.hibr : Math.min(t.conv, t.hibr);
 const nomeSimples = () => ui.lpCenario === 'conv' ? 'Simples tradicional' : ui.lpCenario === 'hibr' ? 'Simples híbrido' : 'Simples';
+// Revenda de usados: crédito presumido da CBS (LC 214/2025, art. 171) na compra de pessoa física ou MEI, usado na
+// revenda do próprio veículo — a alíquota do débito do mês × o custo dos veículos vendidos, até o débito do mês.
+// Débito na venda menos esse crédito = CBS sobre a diferença. Vale para quem apura a CBS por fora: o Presumido e o
+// Simples híbrido (os dois usam t.cbs); o tradicional paga a CBS dentro do DAS, sobre a venda inteira
+const credPresumidoUsados = (deb, rec, custo, prem) => prem.margem && rec > 0.004 ? deb * Math.min(custo, rec) / rec : 0;
 function calcPresumido(linhas, folhas, prem, anexo){
   const q = [0, 1, 2, 3].map(() => Object.fromEntries(LP_CAMPOS.map(k => [k, 0])));
   (linhas || []).forEach(x => {
     const r = x.resumo; if(!r) return;
     const t = q[Math.floor((+x.periodo.slice(5, 7) - 1) / 3)];
     t.n++; t.rec += +r.receita || 0; t.das += +r.das || 0; t.compras += +r.compras || 0;
+    // receita bruta do IRPJ e da CSLL: na revenda de usados, venda menos custo do próprio mês (sem ficar negativa)
+    const custo = +r.custos || 0; t.custos += custo;
+    t.recLP += prem.margem ? Math.max(0, (+r.receita || 0) - custo) : +r.receita || 0;
     // CBS pelo débito e crédito de cada mês, sem o transportado (ver totaisAno); o híbrido é o DAS sem a CBS mais ela
     const cb = cbsDoMes(r);
     t.debCbs += cb.deb; t.credCbs += cb.cred; t.semCbs += (+r.naTransicao || 0) - (+r.cbs || 0);
+    t.credPres += credPresumidoUsados(cb.deb, +r.receita || 0, custo, prem);
     const f = folhas[x.periodo];                     // número sozinho = só folha (forma antiga, usada nos testes)
     t.folha += typeof f === 'object' && f ? +f.folha || 0 : +f || 0;
     t.prolabore += typeof f === 'object' && f ? +f.prolabore || 0 : 0;
   });
   let acumulada = 0, excedenteAntes = 0;
   q.forEach((t, i) => {
-    t.cbs = t.debCbs - t.credCbs;                    // trimestre com mais crédito que débito fica negativo
+    t.cbs = t.debCbs - t.credCbs - t.credPres;       // trimestre com mais crédito que débito fica negativo
     t.hib = t.semCbs + t.cbs;
-    acumulada += t.rec;
+    acumulada += t.recLP;
     const excedente = Math.max(0, acumulada - LP.limiteTri * (i + 1)), excTri = excedente - excedenteAntes;
     excedenteAntes = excedente;
     // o acréscimo (LC 224, 20% pela LC 239) vale para as duas presunções; negativo = ajuste de trimestre anterior
     t.excedente = excTri;
-    t.presIrpj = t.rec * prem.irpj; t.presCsll = t.rec * prem.csll;
+    t.presIrpj = t.recLP * prem.irpj; t.presCsll = t.recLP * prem.csll;
     t.acrescimo = excTri * prem.irpj * LP.acrescimo;
     t.acrescimoCsll = excTri * prem.csll * LP.acrescimo;
     t.baseIrpj = Math.max(0, t.presIrpj + t.acrescimo);
@@ -5061,16 +5129,19 @@ function calcPresumido(linhas, folhas, prem, anexo){
     const cb = cbsDoMes(r), f = folhas[x.periodo];
     m.periodo = x.periodo; m.n = 1;
     m.rec = +r.receita || 0; m.das = +r.das || 0;
-    m.debCbs = cb.deb; m.credCbs = cb.cred; m.cbs = cb.deb - cb.cred;
+    m.debCbs = cb.deb; m.credCbs = cb.cred;
+    m.credPres = credPresumidoUsados(cb.deb, m.rec, +r.custos || 0, prem); m.cbs = cb.deb - cb.cred - m.credPres;
     m.semCbs = (+r.naTransicao || 0) - (+r.cbs || 0); m.hib = m.semCbs + m.cbs;
     m.folha = typeof f === 'object' && f ? +f.folha || 0 : +f || 0;
     m.prolabore = typeof f === 'object' && f ? +f.prolabore || 0 : 0;
     m.baseInss = m.folha + m.prolabore;
     m.inss = m.folha * prem.encargos + m.prolabore * (prem.encargosPro == null ? prem.encargos : prem.encargosPro);
     m.compras = +r.compras || 0;
+    m.custos = +r.custos || 0; m.recLP = prem.margem ? Math.max(0, m.rec - m.custos) : m.rec;
     m.iss = m.rec * prem.iss;
     m.icmsDeb = m.rec * prem.icms; m.icmsCred = m.compras * (prem.icmsCompras || 0); m.icms = m.icmsDeb - m.icmsCred;
-    const parte = tri.rec > 0.004 ? m.rec / tri.rec : (tri.n ? 1 / tri.n : 0);
+    // rateio pela receita bruta do IRPJ e da CSLL (na revenda de usados, a diferença de cada mês)
+    const parte = tri.recLP > 0.004 ? m.recLP / tri.recLP : tri.rec > 0.004 ? m.rec / tri.rec : (tri.n ? 1 / tri.n : 0);
     ['acrescimo', 'presIrpj', 'presCsll', 'excedente', 'acrescimoCsll', 'acimaAdic', 'baseIrpj', 'baseCsll', 'irpj', 'adicional', 'csll']
       .forEach(k => { m[k] = tri[k] * parte; });
     m.total = m.irpj + m.adicional + m.csll + m.cbs + m.iss + m.icms + m.inss;
@@ -6406,10 +6477,12 @@ async function novaEmpresa(){
       texto: 'A empresa começa com categorias genéricas, as alíquotas padrão e os valores zerados. O CNPJ é ' +
         'obrigatório: é por ele que o painel separa compras de vendas ao ler os XML das notas.',
       campos: [['nome', 'Nome da empresa', valores.nome], ['cnpj', 'CNPJ', valores.cnpj], ['periodo', 'Competência (mês/ano)', valores.periodo]],
+      caixas: [CAIXA_USADOS(valores.usados === 'on')],
       erro, botoes: [['cancelar', 'Cancelar'], ['criar', 'Cadastrar e salvar', 'prim']], padrao: 'criar'
     });
     if(r.botao !== 'criar'){ render(); return; }
     valores = r.valores;
+    const usados = valores.usados === 'on';
     const nome = (valores.nome || '').trim(), cnpj = limpaCnpj(valores.cnpj), periodo = lerPeriodo(valores.periodo);
     erro = !nome ? 'Informe o nome da empresa.'
       : !cnpj ? 'Informe o CNPJ: é por ele que o painel sabe se a nota é de compra ou de venda.'
@@ -6417,8 +6490,12 @@ async function novaEmpresa(){
       : !periodo ? 'Competência inválida — use mês/ano, por exemplo 12/2025.' : '';
     if(erro) continue;
     try{
-      const [empresa] = await sb('empresas?select=id,nome,cnpj', {metodo: 'POST', corpo: {nome, cnpj}, prefer: 'return=representation'}) || [];
+      // com a coluna da revenda de usados, a marca vai junto no cadastro; sem ela, fica no navegador
+      const comCol = !banco.semColunaUsados;
+      const [empresa] = await sb(`empresas?select=id,nome,cnpj${comCol ? ',revenda_usados' : ''}`, {metodo: 'POST',
+        corpo: comCol ? {nome, cnpj, revenda_usados: usados} : {nome, cnpj}, prefer: 'return=representation'}) || [];
       if(!empresa || !empresa.id) throw new Error('o banco não devolveu a empresa criada');
+      if(!comCol && usados){ await gravarRevendaUsados(empresa, true); toast('Empresa cadastrada — ' + AVISO_USADOS_NAVEGADOR); }
       banco.empresas = banco.empresas.concat(empresa).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
       banco.meses = [];
       return abrirMes(empresa.id, periodo);
@@ -6435,30 +6512,39 @@ async function novaEmpresa(){
 async function editarEmpresa(){
   const emp = (banco.empresas || []).find(e => e.id === banco.empresaId);
   if(!emp) return;
-  let valores = {nome: emp.nome || '', cnpj: emp.cnpj ? fmtCnpj(emp.cnpj) : ''};
+  const usadosAntes = revendaUsados(emp.id);
+  let valores = {nome: emp.nome || '', cnpj: emp.cnpj ? fmtCnpj(emp.cnpj) : '', usados: usadosAntes ? 'on' : ''};
   let erro = '';
   for(;;){
     const r = await modal({
       titulo: 'Editar empresa',
       texto: 'Vale para todos os meses desta empresa. O CNPJ é o que separa compras de vendas na leitura dos XML.',
       campos: [['nome', 'Nome da empresa', valores.nome], ['cnpj', 'CNPJ', valores.cnpj]],
+      caixas: [CAIXA_USADOS(valores.usados === 'on')],
       erro, botoes: [['cancelar', 'Cancelar'], ['salvar', 'Salvar', 'prim']], padrao: 'salvar'
     });
     if(r.botao !== 'salvar'){ render(); return; }
     valores = r.valores;
-    const nome = (valores.nome || '').trim(), cnpj = limpaCnpj(valores.cnpj);
+    const nome = (valores.nome || '').trim(), cnpj = limpaCnpj(valores.cnpj), usados = valores.usados === 'on';
     erro = !nome ? 'Informe o nome da empresa.'
       : !cnpj ? 'Informe o CNPJ: é por ele que o painel sabe se a nota é de compra ou de venda.'
       : !cnpjValido(cnpj) ? 'CNPJ inválido — confira os números.' : '';
     if(erro) continue;
-    if(nome === emp.nome && cnpj === (emp.cnpj || '')){ render(); return; }
+    const mudouDados = nome !== emp.nome || cnpj !== (emp.cnpj || ''), mudouUsados = usados !== usadosAntes;
+    if(!mudouDados && !mudouUsados){ render(); return; }
     try{
-      await sb(`empresas?id=eq.${emp.id}`, {metodo: 'PATCH', corpo: {nome, cnpj}});
-      emp.nome = nome; emp.cnpj = cnpj;
-      banco.empresas = banco.empresas.slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-      // o nome da empresa também vive no estado do mês, que é o que aparece no cabeçalho e no PDF
-      if(S.co !== nome){ S.co = nome; }
-      render(); toast('Empresa atualizada — salve o mês para o nome novo valer no relatório');
+      if(mudouDados){
+        await sb(`empresas?id=eq.${emp.id}`, {metodo: 'PATCH', corpo: {nome, cnpj}});
+        emp.nome = nome; emp.cnpj = cnpj;
+        banco.empresas = banco.empresas.slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+        // o nome da empresa também vive no estado do mês, que é o que aparece no cabeçalho e no PDF
+        if(S.co !== nome){ S.co = nome; }
+      }
+      const onde = mudouUsados ? await gravarRevendaUsados(emp, usados) : '';
+      render();
+      toast(mudouDados ? 'Empresa atualizada — salve o mês para o nome novo valer no relatório'
+        : onde === 'navegador' ? 'Empresa atualizada — ' + AVISO_USADOS_NAVEGADOR
+        : usados ? `${emp.nome} marcada como revenda de veículos usados` : `${emp.nome} deixou de ser revenda de veículos usados`);
       return;
     }catch(e){
       if(e.status === 401) throw e;
