@@ -1289,9 +1289,23 @@ Funções chamadas pelo painel (`/rest/v1/rpc/...`), com RLS valendo dentro dela
   - **Apuração trimestral** (`calcPresumido`): IRPJ 15% e CSLL 9% sobre receita × presunção; adicional de 10%
     sobre a base do IRPJ acima de R$ 20 mil por mês salvo do trimestre. Mês a mês o adicional sai errado quando
     a receita oscila (150/50/50 mil: 2.800 pelo mês, 2.000 pelo trimestre).
-  - **LC 224/2025:** presunção 10% maior sobre a receita acima de R$ 5 mi no ano, R$ 1,25 mi por trimestre
-    acumulado, com ajuste negativo nos seguintes; linha e nota só aparecem quando se aplica (regra em disputa,
-    ADI 7920).
+  - **LC 224/2025, alterada pela LC 239/2026** (26/11/2026): a LC 239 (24/11/2026) dobrou o acréscimo — a
+    presunção fica **20% maior em 2027** (10% em 2026) sobre a receita acima de R$ 5 mi no ano, R$ 1,25 mi por
+    trimestre acumulado, com ajuste negativo nos seguintes (`LP.acrescimo`). Serviços 32% → 38,4%, comércio 8% →
+    9,6%, CSLL 12% → 14,4%, sempre só sobre o excedente. IRPJ a partir de 01/01/2027; **CSLL a partir de
+    01/03/2027** (jan e fev ainda com 10%) — a simulação usa 20% o ano todo e a nota diz isso. Linha e nota só
+    aparecem quando se aplica. Como o teto do Simples é R$ 4,8 mi, quem sai do Simples quase nunca chega a
+    pagar o acréscimo no ano: ele só aparece num trimestre acima de R$ 1,25 mi e volta nos seguintes. Em
+    disputa no STF: ADIs 7936 (CNS), 7944 e 7982 (CNC); a ADI 7920, citada antes, é da CNI e trata de outra parte
+    da LC 224.
+  - **Memória de cálculo do IRPJ e da CSLL** (26/11/2026, a pedido: "a linha da CSLL não tem memória de
+    cálculo"): as duas linhas abrem com um clique, como CBS e INSS (`ui.irpjLP`, `ui.csllLP`). Abertas mostram
+    receita × presunção (`presIrpj`/`presCsll`), receita acima do limite no período (`excedente`, negativa quando
+    devolve), o acréscimo da LC 239 (`acrescimo`/`acrescimoCsll`) e a base; no IRPJ, também a base acima de
+    R$ 20 mil por mês (`acimaAdic`), que é o que o adicional tributa. As duas linhas do limite só aparecem quando
+    há excedente (`lp.temExcedente`). A nota embaixo diz a regra e fecha a conta do ano (base × 15% ou × 9%).
+    De passagem: as pontas presas da tabela (rótulo e Ano) ficavam brancas nas linhas abertas, que são cinza —
+    agora seguem o cinza da linha (vale também para CBS, ICMS e INSS).
   - **Presunção por atividade** (`ATIVIDADES`, Lei 9.249/1995 arts. 15 e 20), IRPJ e CSLL separados: serviços
     32/32, hospitalares 8/12, construção com material 8/12, só mão de obra 32/32, transporte de cargas 8/12,
     passageiros 16/12, comércio e indústria 8/12, combustíveis 1,6/12 e "outra" (digita os dois). Sem escolha,
@@ -1344,7 +1358,7 @@ Funções chamadas pelo painel (`/rest/v1/rpc/...`), com RLS valendo dentro dela
       escolhido, a comparação passa a ser contra ele — e o rótulo diz qual ("Simples tradicional sai mais barato
       no ano", "Carga do simples tradicional"), para nunca comparar contra um número que não está na tela.
     - **Completo × Resumo** (`ui.lpResumo`): o resumo esconde as linhas de apoio (bases do IRPJ e da CSLL, o
-      acréscimo da LC 224 e as duas cargas) e deixa receita, impostos, total e comparação — é o que serve na
+      acréscimo da LC 239 e as duas cargas) e deixa receita, impostos, total e comparação — é o que serve na
       apresentação ao cliente. **Abrir o quadro sempre volta para Trimestre + Resumo** (23/09/2026): é o corte
       que o escritório usa para decidir, e reabrir depois de ter espiado o completo não devia manter o detalhe
       de conferência ligado.
@@ -1369,7 +1383,7 @@ Funções chamadas pelo painel (`/rest/v1/rpc/...`), com RLS valendo dentro dela
     - Ficou de fora, de propósito: filtro por tributo (a tabela é curta demais para mais um controle) e "simular
       sem o INSS/ICMS", que parece filtro mas muda a conta — isso vive nas premissas, onde fica evidente.
   - Celular: a tabela mostra só a coluna do ano. Impressão "com o detalhamento" abre a apuração.
-  - Testes: seção 15 do painel (conta pura: LC 224 com ajuste, Anexo IV, comércio 8/12 com ICMS, ICMS com crédito
+  - Testes: seção 15 do painel (conta pura: acréscimo da LC 224/239 com ajuste, Anexo IV, comércio 8/12 com ICMS, ICMS com crédito
     das compras — trimestre credor e sobra no ano —, atividade pelo anexo) e 3g do banco (trimestres, adicional,
     cartões, atividade pelo seletor, comércio com ICMS, ICMS das compras com a linha aberta).
 
